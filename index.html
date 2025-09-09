@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calculadora de Produtividade do Café</title>
+  <meta name="description" content="Calculadora para estimar sacas de café (60 kg) por hectare. Baseado em metodologias Embrapa e Procafé." />
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#228B22">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css" />
+  <!-- jsPDF -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <h1>Calculadora de Produtividade do Café</h1>
+    <p>Baseado em metodologias da Embrapa e Procafé</p>
+  </header>
+
+  <!-- TELA ÚNICA: CALCULADORA -->
+  <main id="calc-screen" class="screen active">
+    <section class="card">
+      <h2>Configurações da Lavoura</h2>
+      <form id="form-calc" novalidate>
+        <fieldset class="grid-2">
+          <div class="form-row">
+            <label for="variedade">Variedade do café</label>
+            <select id="variedade" name="variedade">
+              <option value="arabica">Arábica</option>
+              <option value="conilon">Conilon/Robusta</option>
+              <option value="outra">Outra</option>
+            </select>
+          </div>
+
+          <div id="outra-wrap" class="form-row hidden">
+            <label for="outra-nome">Nome da variedade</label>
+            <input id="outra-nome" type="text" placeholder="Ex.: Catuaí, Icatu..." />
+            <label for="fator-outra">Fator de rendimento (L/saca)</label>
+            <input id="fator-outra" type="number" min="1" step="1" value="480" />
+            <small class="hint">Padrão: 480 L/saca</small>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Fase da colheita</legend>
+          <div class="radio-row">
+            <label><input type="radio" name="fase" value="pre" checked /> Pré-colheita (Estimativa)</label>
+            <label><input type="radio" name="fase" value="pos" /> Pós-colheita (Cálculo exato)</label>
+          </div>
+        </fieldset>
+
+        <details class="accordion">
+          <summary>Fatores que influenciam a produtividade</summary>
+          <ul>
+            <li><strong>Espaçamento e densidade:</strong> Determinam plantas/ha.</li>
+            <li><strong>Produção por planta:</strong> Litros de café em coco por planta.</li>
+            <li><strong>Fator de rendimento:</strong> Arábica ≈ 480 L/saca; Conilon ≈ 370 L/saca.</li>
+            <li><strong>Outros fatores:</strong> bianualidade, irrigação, nutrição, clima e pragas.</li>
+          </ul>
+          <p class="muted">Médias de referência (Embrapa): Arábica ≈ 25–45 sc/ha; Conilon ≈ 40–120 sc/ha.</p>
+        </details>
+
+        <label class="switch">
+          <input type="checkbox" id="modo-avancado">
+          <span>Modo avançado</span>
+        </label>
+
+        <div id="avancado" class="grid-3 hidden">
+          <div class="form-row">
+            <label for="umidade">% umidade</label>
+            <input id="umidade" type="number" min="0" max="100" step="0.1" value="12" />
+          </div>
+          <div class="form-row">
+            <label for="processamento">% rendimento de processamento</label>
+            <input id="processamento" type="number" min="0" max="100" step="0.1" value="50" />
+          </div>
+          <div class="form-row">
+            <small class="hint">Ajusta o fator de rendimento considerando umidade e conversão do café em coco para beneficiado.</small>
+          </div>
+        </div>
+
+        <!-- CAMPOS PRÉ-COLHEITA -->
+        <fieldset id="pre-colheita">
+          <legend>Entradas (Pré-colheita)</legend>
+          <div class="grid-3">
+            <div class="form-row">
+              <label for="esp-linha">Espaçamento entre linhas (m)</label>
+              <input id="esp-linha" type="number" min="0.1" step="0.01" value="3.5" />
+            </div>
+            <div class="form-row">
+              <label for="esp-planta">Espaçamento entre plantas na linha (m)</label>
+              <input id="esp-planta" type="number" min="0.1" step="0.01" value="0.5" />
+            </div>
+            <div class="form-row">
+              <label for="litros-planta">Litros de café em coco por planta (amostra)</label>
+              <input id="litros-planta" type="number" min="0" step="0.01" placeholder="Ex.: 4.5" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-row">
+              <label for="num-plantas">Número de plantas amostradas</label>
+              <input id="num-plantas" type="number" min="1" step="1" value="1" />
+              <small class="hint">Se informar a produção total da amostra, divida pelas plantas amostradas.</small>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- CAMPOS PÓS-COLHEITA -->
+        <fieldset id="pos-colheita" class="hidden">
+          <legend>Entradas (Pós-colheita)</legend>
+          <div class="grid-2">
+            <div class="form-row">
+              <label for="sacas-total">Sacas processadas (total)</label>
+              <input id="sacas-total" type="number" min="0" step="0.01" placeholder="Ex.: 320" />
+            </div>
+            <div class="form-row">
+              <label for="area">Área plantada (ha)</label>
+              <input id="area" type="number" min="0.01" step="0.01" placeholder="Ex.: 8" />
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="form-actions">
+          <button type="button" id="btn-calcular" class="btn primary">Calcular</button>
+          <button type="reset" id="btn-reset" class="btn">Limpar</button>
+          <button type="button" id="btn-exportar" class="btn outline">Exportar resultado (PDF)</button>
+          <button type="button" id="btn-instalar" class="btn">Instalar app</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Resultado</h2>
+      <div id="resultado">
+        <p class="muted">Preencha os campos e clique em <strong>Calcular</strong>.</p>
+      </div>
+      <div id="dicas" class="tips"></div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    Desenvolvido por <strong>Felipe Silva</strong> - <a href="https://www.hackcafe.com.br" target="_blank" rel="noopener">www.hackcafe.com.br</a>
+  </footer>
+
+  <script src="script.js"></script>
+  <script>
+    // Registro do Service Worker (PWA offline)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('service-worker.js').catch(console.error);
+      });
+    }
+  </script>
+</body>
+</html>
